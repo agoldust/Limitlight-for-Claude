@@ -198,38 +198,41 @@ public partial class MainWindow : Window
                 Place(LiveCard, 0, 0);
                 Place(TotalsGrid, 0, 1);
                 Place(ModelCard, 0, 2);
-                Place(DailyCard, 1, 0);
-                Place(HourCard, 1, 1);
-                Place(MixCard, 1, 2);
-                Place(AccountCard, 2, 0, span: full);
-                Place(TablesCard, 3, 0, span: full);
-                Place(FooterText, 4, 0, span: full);
-                break;
-
-            case LayoutMode.Wide:
-                Place(LiveCard, 0, 0);
-                Place(TotalsGrid, 0, 1);
-                Place(DailyCard, 1, 0);
-                Place(HourCard, 1, 1);
-                Place(ModelCard, 2, 0);
-                Place(MixCard, 2, 1);
+                Place(HistoryCard, 1, 0, span: full);
+                Place(DailyCard, 2, 0);
+                Place(HourCard, 2, 1);
+                Place(MixCard, 2, 2);
                 Place(AccountCard, 3, 0, span: full);
                 Place(TablesCard, 4, 0, span: full);
                 Place(FooterText, 5, 0, span: full);
                 break;
 
+            case LayoutMode.Wide:
+                Place(LiveCard, 0, 0);
+                Place(TotalsGrid, 0, 1);
+                Place(HistoryCard, 1, 0, span: full);
+                Place(DailyCard, 2, 0);
+                Place(HourCard, 2, 1);
+                Place(ModelCard, 3, 0);
+                Place(MixCard, 3, 1);
+                Place(AccountCard, 4, 0, span: full);
+                Place(TablesCard, 5, 0, span: full);
+                Place(FooterText, 6, 0, span: full);
+                break;
+
             default:
                 Place(LiveCard, 0, 0, span: full);
                 Place(TotalsGrid, 1, 0, span: full);
-                Place(DailyCard, 2, 0, span: full);
+                Place(HistoryCard, 2, 0, span: full);
+                Place(DailyCard, 3, 0, span: full);
 
                 // Side by side the model names and legend would be squeezed on small screens, so they stack.
-                Place(ModelCard, 3, 0, span: compact ? full : 1);
-                Place(MixCard, compact ? 4 : 3, compact ? 0 : 1, span: compact ? full : 1);
-                Place(HourCard, 5, 0, span: full);
-                Place(AccountCard, 6, 0, span: full);
-                Place(TablesCard, 7, 0, span: full);
-                Place(FooterText, 8, 0, span: full);
+                Place(ModelCard, 4, 0, span: compact ? full : 1);
+                Place(MixCard, compact ? 5 : 4, compact ? 0 : 1, span: compact ? full : 1);
+                Place(HourCard, 6, 0, span: full);
+                Place(AccountCard, 7, 0, span: full);
+                Place(TablesCard, 8, 0, span: full);
+                Place(FooterText, 9, 0, span: full);
                 break;
         }
 
@@ -246,6 +249,7 @@ public partial class MainWindow : Window
         DailyChartNote.TextAlignment = compact ? TextAlignment.Left : TextAlignment.Right;
         DailyChart.Height = big ? 240 : compact ? 150 : 190;
         HourChart.Height = big ? 240 : compact ? 120 : 150;
+        HistoryChartView.Height = big ? 400 : compact ? 280 : 340;
         AccountGrid.Columns = layout switch { LayoutMode.ExtraWide => 4, LayoutMode.Wide => 3, LayoutMode.Compact => 1, _ => 2 };
         UpdateEdgeSpacing();
 
@@ -432,6 +436,7 @@ public partial class MainWindow : Window
         }
 
         ShowLive();
+        ShowHistory();
     }
 
     // ---------------------------------------------------------------- Live limits
@@ -510,6 +515,79 @@ public partial class MainWindow : Window
     /// <summary>
     /// Writes the account details and the collapsed account header.
     /// </summary>
+    private static readonly Brush[] HistoryBrushes =
+        [Palette.Accent, Palette.Sonnet, Palette.Haiku, Palette.CacheWrite, Palette.Input, Palette.CacheRead, Palette.OtherModel];
+
+    private TimeSpan? _historyRange = TimeSpan.FromDays(7); // null means everything recorded.
+    private readonly HashSet<string> _historyHidden = [];
+    private (DateTimeOffset? Fetched, TimeSpan? Range, int Hidden) _historyShown;
+
+    /// <summary>Redraws the history chart, summary and legend when new data came in or the range or legend changed.</summary>
+    private void ShowHistory(bool force = false)
+    {
+        if (HistoryRangeBar.Children.Count == 0)
+        {
+            foreach (var (text, range) in new (string, TimeSpan?)[] { ("24 h", TimeSpan.FromHours(24)), ("7 d", TimeSpan.FromDays(7)), ("30 d", TimeSpan.FromDays(30)), ("All", null) })
+            {
+                var button = new Button { Content = text, Tag = range, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(4, 0, 0, 0) };
+                button.Click += (_, _) => { _historyRange = range; ShowHistory(true); };
+                HistoryRangeBar.Children.Add(button);
+            }
+        }
+
+        foreach (Button b in HistoryRangeBar.Children)
+        {
+            b.Opacity = Equals(b.Tag, _historyRange) ? 1 : 0.55;
+        }
+
+        var key = (_hub.LastGoodLive?.FetchedAt, _historyRange, _historyHidden.Count);
+        if (!force && key == _historyShown)
+        {
+            return;
+        }
+
+        _historyShown = key;
+        var now = DateTimeOffset.Now;
+        var samples = UsageHistoryStore.Load(_historyRange is { } r ? now - r : DateTimeOffset.MinValue, now);
+        var series = UsageHistoryMath.Build(samples);
+        HistoryEmptyText.Visibility = series.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HistoryChartView.Visibility = HistoryLegend.Visibility = series.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        HistorySummaryText.Text = UsageHistoryMath.DescribePace(series, now) ?? (series.Count == 0 ? "" : "No limit has moved in the last hour.");
+
+        var coloured = series.Select((s, i) => (Series: s, Brush: HistoryBrushes[i % HistoryBrushes.Length])).ToList();
+        HistoryLegend.Children.Clear();
+        foreach (var (s, brush) in coloured)
+        {
+            var label = s.Label;
+            var button = new Button
+            {
+                Padding = new Thickness(8, 3, 8, 3),
+                Margin = new Thickness(0, 0, 6, 4),
+                Opacity = _historyHidden.Contains(label) ? 0.4 : 1,
+                ToolTip = "Show or hide this limit",
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        new System.Windows.Shapes.Rectangle { Width = 10, Height = 10, Fill = brush, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = label }
+                    }
+                }
+            };
+            button.Click += (_, _) =>
+            {
+                if (!_historyHidden.Remove(label)) _historyHidden.Add(label);
+                ShowHistory(true);
+            };
+            HistoryLegend.Children.Add(button);
+        }
+
+        var first = samples.Count > 0 ? samples[0].Time : now.AddHours(-1);
+        var from = _historyRange is { } range2 ? now - range2 : first;
+        HistoryChartView.SetData(coloured.Where(c => !_historyHidden.Contains(c.Series.Label)).ToList(), from, now);
+    }
+
     private void ShowAccount(AccountInfo a)
     {
         var plan = string.IsNullOrWhiteSpace(a.SubscriptionType)

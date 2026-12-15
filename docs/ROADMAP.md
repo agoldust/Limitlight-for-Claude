@@ -21,6 +21,7 @@
 - Extra-usage gauge, "extra usage in use" note when a plan limit is used up, and a warning when claude.ai is signed in to a different account than Claude Code (0.4.2)
 - Renamed to Limitlight for Claude (app ID `de.goldoust.limitlight`); small oval widget; tray icon shows the most-used limit as a ring with its percent; tray menu Show widget / Show small widget; refresh on widget open and after sleep; installer script in `installer/` (0.5.0)
 - Retry live limits every 15 s after any error and when the network comes back; widget keeps older limits with a short Reconnecting line; .NET 11 and WebView2 1.0.4370.26 (0.6.0)
+- Limit usage history: every live fetch is recorded per month and never deleted; dashboard chart of percent used and pace (%/h) per limit over 24 h, 7 d, 30 d or all time (0.7.0)
 - Coordinator agent (`claude --agent coordinator`)
 - Five project subagents: review, comments, docs/git, error checking, UI advice
 

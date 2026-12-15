@@ -131,6 +131,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- Live limits from claude.ai -->
@@ -216,6 +217,21 @@
                         </StackPanel>
                     </Border>
                 </UniformGrid>
+
+                <!-- Limit history over time -->
+                <Border x:Name="HistoryCard" Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel x:Name="HistoryRangeBar" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,0,8" />
+                            <TextBlock Text="Limit usage over time" Style="{StaticResource HeadingStyle}" />
+                        </DockPanel>
+                        <TextBlock x:Name="HistorySummaryText" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <WrapPanel x:Name="HistoryLegend" Margin="0,0,0,6" />
+                        <c:HistoryChart x:Name="HistoryChartView" Height="340" AutomationProperties.Name="Limit usage and pace over time chart" />
+                        <TextBlock x:Name="HistoryEmptyText" Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
+                                   Text="History starts with the first live fetch. Sign in to claude.ai and leave the app running; every limit is recorded here and never deleted." />
+                    </StackPanel>
+                </Border>
 
                 <!-- Daily chart -->
                 <Border x:Name="DailyCard" Style="{StaticResource CardStyle}">

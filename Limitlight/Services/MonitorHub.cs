@@ -285,6 +285,7 @@ public sealed class MonitorHub : IDisposable
             case LiveUsageStatus.Ok when result.Usage is not null:
                 SignedIn = true;
                 LastGoodLive = result.Usage;
+                UsageHistoryStore.Record(UsageFormatting.GaugeLimits(result.Usage), result.Usage);
                 break;
             case LiveUsageStatus.SignedOut:
                 SignedIn = false;
